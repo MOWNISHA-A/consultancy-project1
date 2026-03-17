@@ -1,7 +1,5 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
 
 // Pages
 import Home from './pages/Home';
@@ -22,15 +20,15 @@ import CustomersPage from './pages/CustomersPage';
 import InventoryPage from './pages/InventoryPage';
 import ServicesPage from './pages/ServicesPage';
 import InvoicePage from './pages/InvoicePage';
-import EmiPage from './pages/EmiPage';
 import TechniciansPage from './pages/TechniciansPage';
 import SparePartRequests from './pages/SparePartRequests';
 import BillingPage from './pages/BillingPage';
+import HistoryReports from './pages/HistoryReports';
+import NotificationsPage from './pages/NotificationsPage';
 import AppLayout from './components/AppLayout';
 
 // Tech Pages
 import TechLayout from './components/TechLayout';
-//TechDashboard is already imported at line 12
 
 function App() {
   return (
@@ -44,9 +42,10 @@ function App() {
           <Route path="services" element={<ServicesPage />} />
           <Route path="invoices" element={<InvoicePage />} />
           <Route path="billing" element={<BillingPage />} />
-          <Route path="emi" element={<EmiPage />} />
           <Route path="technicians" element={<TechniciansPage />} />
           <Route path="spare-requests" element={<SparePartRequests />} />
+          <Route path="history-reports" element={<HistoryReports />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
 
         {/* Technician Routes */}

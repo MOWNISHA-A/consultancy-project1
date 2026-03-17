@@ -4,10 +4,12 @@ const serviceSchema = new mongoose.Schema({
   serviceId: { type: String, required: true, unique: true },
   customerName: { type: String, required: true },
   phoneNumber: { type: String, required: true },
+  customerEmail: { type: String, trim: true, lowercase: true },
   deviceType: { type: String, required: true },
   brand: { type: String, required: true },
   problemDescription: { type: String, required: true },
   estimatedCost: { type: Number },
+  dueDate: { type: Date },
   technicianAssigned: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User' 
@@ -17,10 +19,8 @@ const serviceSchema = new mongoose.Schema({
     enum: [
       'Assigned', 
       'In Progress', 
-      'Spare Requested', 
-      'Spare Approved', 
+      'Waiting for Spare', 
       'Completed',
-      'Ready for Delivery',
       'Delivered'
     ], 
     default: 'Assigned' 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Package, Wrench, FileText, CreditCard, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Wrench, FileText, CreditCard, LogOut, Bell, Settings, ClipboardList } from 'lucide-react';
 
 const AdminSidebar = ({ isMobile }) => {
   const navigate = useNavigate();
@@ -12,13 +12,15 @@ const AdminSidebar = ({ isMobile }) => {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Customers', path: '/admin/customers', icon: <Users size={20} /> },
-    { name: 'Inventory', path: '/admin/inventory', icon: <Package size={20} /> },
     { name: 'Services', path: '/admin/services', icon: <Wrench size={20} /> },
-    { name: 'Spare Requests', path: '/admin/spare-requests', icon: <Package size={20} /> },
-    { name: 'Invoices', path: '/admin/invoices', icon: <FileText size={20} /> },
     { name: 'Technicians', path: '/admin/technicians', icon: <Users size={20} /> },
-    { name: 'EMI', path: '/admin/emi', icon: <CreditCard size={20} /> },
+    { name: 'Inventory', path: '/admin/inventory', icon: <Package size={20} /> },
+    { name: 'Spare Parts', path: '/admin/spare-requests', icon: <Package size={20} /> },
+    { name: 'Billing', path: '/admin/billing', icon: <CreditCard size={20} /> },
+    { name: 'Invoices', path: '/admin/invoices', icon: <FileText size={20} /> },
+    { name: 'History Reports', path: '/admin/history-reports', icon: <ClipboardList size={20} /> },
+    { name: 'Customers', path: '/admin/customers', icon: <Users size={20} /> },
+    { name: 'Notifications', path: '/admin/notifications', icon: <Bell size={20} /> },
   ];
 
   return (

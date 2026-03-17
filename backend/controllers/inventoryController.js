@@ -18,14 +18,49 @@ export const getInventoryItems = async (req, res) => {
 // @access  Private/Admin
 export const createInventoryItem = async (req, res) => {
   try {
-    const { productName, category, supplier, purchasePrice, sellingPrice, quantity, minStockLevel, image, description } = req.body;
+    const { 
+      productName, 
+      category, 
+      itemType, 
+      supplier, 
+      purchasePrice, 
+      sellingPrice, 
+      quantity, 
+      minStockLevel, 
+      image, 
+      description 
+    } = req.body;
+
+    const existingItem = await Inventory.findOne({ productName, category, supplier });
+
+    if (existingItem) {
+      existingItem.quantity += Number(quantity || 0);
+      const updatedItem = await existingItem.save();
+      await logActivity(req.user._id, 'UPDATE', 'Inventory', `Increased stock for existing item: ${productName}`);
+      return res.status(200).json({ 
+        message: 'Item already exists. Stock has been increased.', 
+        item: updatedItem,
+        isDuplicate: true 
+      });
+    }
+
     const item = await Inventory.create({ 
-      productName, category, supplier, purchasePrice, sellingPrice, quantity, minStockLevel, image, description 
+      productName, 
+      category, 
+      itemType: itemType || 'Product', 
+      supplier, 
+      purchasePrice, 
+      sellingPrice, 
+      quantity, 
+      minStockLevel, 
+      image: image || '', 
+      description: description || '' 
     });
     
     await logActivity(req.user._id, 'CREATE', 'Inventory', `Added product: ${productName}`);
     res.status(201).json(item);
   } catch (error) {
+    console.error('Create Inventory Error:', error);
     res.status(500).json({ message: error.message });
   }
 };
@@ -35,19 +70,32 @@ export const createInventoryItem = async (req, res) => {
 // @access  Private/Admin
 export const updateInventoryItem = async (req, res) => {
   try {
-    const { productName, category, supplier, purchasePrice, sellingPrice, quantity, minStockLevel } = req.body;
+    const { 
+      productName, 
+      category, 
+      itemType, 
+      supplier, 
+      purchasePrice, 
+      sellingPrice, 
+      quantity, 
+      minStockLevel, 
+      image, 
+      description 
+    } = req.body;
+
     const item = await Inventory.findById(req.params.id);
     
     if (item) {
       item.productName = productName || item.productName;
       item.category = category || item.category;
+      item.itemType = itemType || item.itemType;
       item.supplier = supplier || item.supplier;
       item.purchasePrice = purchasePrice !== undefined ? purchasePrice : item.purchasePrice;
       item.sellingPrice = sellingPrice !== undefined ? sellingPrice : item.sellingPrice;
       item.quantity = quantity !== undefined ? quantity : item.quantity;
       item.minStockLevel = minStockLevel !== undefined ? minStockLevel : item.minStockLevel;
-      item.image = image || item.image;
-      item.description = description || item.description;
+      item.image = image !== undefined ? image : item.image;
+      item.description = description !== undefined ? description : item.description;
 
       const updatedItem = await item.save();
       await logActivity(req.user._id, 'UPDATE', 'Inventory', `Updated product: ${productName}`);
@@ -56,6 +104,7 @@ export const updateInventoryItem = async (req, res) => {
       res.status(404).json({ message: 'Item not found' });
     }
   } catch (error) {
+    console.error('Update Inventory Error:', error);
     res.status(500).json({ message: error.message });
   }
 };

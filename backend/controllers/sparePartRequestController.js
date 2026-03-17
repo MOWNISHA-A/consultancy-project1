@@ -2,10 +2,11 @@ import SparePartRequest from '../models/SparePartRequest.js';
 import Inventory from '../models/Inventory.js';
 import Service from '../models/Service.js';
 import { logActivity, createNotification } from '../services/logService.js';
-import { sendSpareApprovedEmail, sendLowStockAlert } from '../services/emailService.js';
 import User from '../models/User.js';
 
 // @desc    Technician requests a spare part
+// @route   POST /api/spare-requests
+// @access  Private/Technician
 export const createSparePartRequest = async (req, res) => {
   try {
     const { service, part, quantity, reason } = req.body;
@@ -18,11 +19,11 @@ export const createSparePartRequest = async (req, res) => {
       reason
     });
 
-    // Update Service status
-    await Service.findByIdAndUpdate(service, { status: 'Spare Requested' });
+    // Update Service status to 'Waiting for Spare'
+    await Service.findByIdAndUpdate(service, { status: 'Waiting for Spare' });
 
-    await logActivity(req.user._id, 'Spare Part Requested', 'Inventory', `Technician requested ${quantity} of part ID ${partId}`);
-    
+    await logActivity(req.user._id, 'Spare Part Requested', 'Inventory', `Technician requested ${quantity} of part ID ${part}`);
+
     res.status(201).json(request);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -30,9 +31,11 @@ export const createSparePartRequest = async (req, res) => {
 };
 
 // @desc    Admin approves/rejects request
+// @route   PUT /api/spare-requests/:id/status
+// @access  Private/Admin
 export const updateSparePartRequestStatus = async (req, res) => {
   try {
-    const { status } = req.body; // Approved or Rejected
+    const { status } = req.body; // 'Approved' or 'Rejected'
     const request = await SparePartRequest.findById(req.params.id).populate('part').populate('service');
 
     if (request) {
@@ -45,30 +48,20 @@ export const updateSparePartRequestStatus = async (req, res) => {
           if (part.quantity < request.quantity) {
             return res.status(400).json({ message: 'Insufficient stock' });
           }
+          // Reduce inventory quantity
           part.quantity -= request.quantity;
           await part.save();
 
-          // Check for Low Stock Alert
-          if (part.quantity < part.minStockLevel) {
-            await sendLowStockAlert(process.env.ADMIN_EMAIL, part.productName, part.quantity);
-          }
-
-          // Update service status
-          await Service.findByIdAndUpdate(request.service, { status: 'Spare Approved' });
-          
           // Notify Technician
-          const tech = await User.findById(request.technician);
-          if (tech) {
-            await sendSpareApprovedEmail(tech.email, 'Service Related', part.productName);
-          }
           await createNotification(request.technician, 'Spare Part Request Approved', `Your request for ${request.part.productName} has been approved.`);
         }
       } else {
+        // Notify Technician on Rejection
         await createNotification(request.technician, 'Spare Part Request Rejected', `Your request for ${request.part.productName} has been rejected.`);
       }
 
       await logActivity(req.user._id, `Spare Request ${status}`, 'Inventory', `Request for ${request.part.productName} was ${status}`);
-      
+
       res.json(request);
     } else {
       res.status(404).json({ message: 'Request not found' });
@@ -78,6 +71,9 @@ export const updateSparePartRequestStatus = async (req, res) => {
   }
 };
 
+// @desc    Get all spare part requests
+// @route   GET /api/spare-requests
+// @access  Private/Admin
 export const getSparePartRequests = async (req, res) => {
   try {
     const requests = await SparePartRequest.find({})

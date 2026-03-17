@@ -66,6 +66,21 @@ const CustomersPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validation
+    const phoneRegex = /^[0-9]{10}$/;
+    if (!phoneRegex.test(currentCustomer.phone)) {
+      alert('Please enter a valid 10-digit phone number');
+      return;
+    }
+    if (currentCustomer.email) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(currentCustomer.email)) {
+        alert('Please enter a valid email address');
+        return;
+      }
+    }
+
     setFormLoading(true);
     try {
       const authData = JSON.parse(localStorage.getItem('raasi_auth'));
@@ -96,7 +111,7 @@ const CustomersPage = () => {
           headers: { Authorization: `Bearer ${token}` }
         });
         setCustomers(customers.filter(c => c._id !== id));
-      } catch (err) {
+      } catch {
         alert('Failed to delete customer');
       }
     }
@@ -138,7 +153,8 @@ const CustomersPage = () => {
       {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>}
 
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <div className="min-w-[800px]">
+          <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200 text-sm">
               <th className="p-4 font-semibold text-gray-700">Name</th>
@@ -169,26 +185,18 @@ const CustomersPage = () => {
             )}
           </tbody>
         </table>
-        
-        {/* Pagination */}
-        {!loading && totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
-            <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredCustomers.length)} of {filteredCustomers.length}</span>
-            <div className="flex gap-2">
-              <button 
-                disabled={currentPage === 1} 
-                onClick={() => setCurrentPage(p => p - 1)}
-                className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm"
-              >Prev</button>
-              <button 
-                disabled={currentPage === totalPages} 
-                onClick={() => setCurrentPage(p => p + 1)}
-                className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm"
-              >Next</button>
-            </div>
-          </div>
-        )}
       </div>
+      
+      {!loading && totalPages > 1 && (
+        <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
+          <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredCustomers.length)} of {filteredCustomers.length}</span>
+          <div className="flex gap-2">
+            <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Prev</button>
+            <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Next</button>
+          </div>
+        </div>
+      )}
+    </div>
 
       {/* Modal */}
       {isModalOpen && (

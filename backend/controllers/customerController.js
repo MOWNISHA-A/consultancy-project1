@@ -3,6 +3,7 @@ import Service from '../models/Service.js';
 import Invoice from '../models/Invoice.js';
 import Emi from '../models/Emi.js';
 
+
 // @desc    Get all customers
 export const getCustomers = async (req, res) => {
   try {
@@ -84,13 +85,18 @@ export const getCustomerHistory = async (req, res) => {
     }
 
     const services = await Service.find({ phoneNumber: phone }).sort({ createdAt: -1 });
-    const purchases = await Invoice.find({ phone }).sort({ createdAt: -1 });
+    const purchases = await Invoice.find({ customerPhone: phone }).sort({ createdAt: -1 });
     const emis = await Emi.find({ customerName: { $regex: new RegExp(req.query.name || '', 'i') } });
+    const customer = await Customer.findOne({ phone }).select('_id');
+    const emiSchedules = customer
+      ? await EmiSchedule.find({ customerId: customer._id }).populate('invoiceId', 'invoiceNumber totalAmount')
+      : [];
 
     res.json({
       services,
       purchases,
-      emis
+      emis,
+      emiSchedules,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

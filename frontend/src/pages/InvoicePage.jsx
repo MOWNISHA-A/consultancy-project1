@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
-import { Plus, Search, FileText, Loader2, Trash2, Edit, X, Printer, Eye } from 'lucide-react';
+import { Plus, Search, Loader2, Printer, Eye, Download } from 'lucide-react';
 import { useReactToPrint } from 'react-to-print';
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
 import InvoiceTemplate from '../components/InvoiceTemplate';
 import { useNavigate } from 'react-router-dom';
 
@@ -11,12 +13,11 @@ const InvoicePage = () => {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [error, setError] = useState('');
 
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [shouldPrint, setShouldPrint] = useState(false);
   const printRef = useRef();
 
   const fetchInvoices = async () => {
@@ -27,9 +28,11 @@ const InvoicePage = () => {
       const res = await axios.get(`${API_URL}/invoices`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setInvoices(res.data);
+      setInvoices(Array.isArray(res.data) ? res.data : []);
+      setError('');
     } catch (err) {
-      setError('Failed to fetch invoices');
+      setInvoices([]);
+      setError(err.response?.data?.message || 'Failed to fetch invoices');
     } finally {
       setLoading(false);
     }
@@ -40,15 +43,49 @@ const InvoicePage = () => {
   }, []);
 
   const handlePrint = useReactToPrint({
-    content: () => printRef.current,
+    contentRef: printRef,
+    documentTitle: selectedInvoice?.invoiceNumber || 'invoice',
   });
 
   const onPrintClick = (invoice) => {
     setSelectedInvoice(invoice);
-    setTimeout(() => {
-      handlePrint();
-    }, 100);
+    setShouldPrint(true);
   };
+
+  const onDownloadPdf = async (invoice) => {
+    setSelectedInvoice(invoice);
+
+    setTimeout(async () => {
+      if (!printRef.current) {
+        return;
+      }
+
+      const canvas = await html2canvas(printRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+      });
+
+      const imageData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      pdf.addImage(imageData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`${invoice.invoiceNumber || 'invoice'}.pdf`);
+    }, 80);
+  };
+
+  useEffect(() => {
+    if (!shouldPrint || !selectedInvoice) {
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      handlePrint?.();
+      setShouldPrint(false);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
+  }, [shouldPrint, selectedInvoice, handlePrint]);
 
   const filteredData = useMemo(() => {
     return invoices.filter(inv => 
@@ -57,9 +94,7 @@ const InvoicePage = () => {
     );
   }, [invoices, searchTerm]);
 
-  const currentData = filteredData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  const formatCurrency = (val) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val);
+  const currentData = filteredData;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -101,11 +136,11 @@ const InvoicePage = () => {
           <tbody>
             {loading ? (
               <tr><td colSpan="6" className="p-8 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></td></tr>
-            ) : currentData.map(inv => (
+            ) : currentData.length > 0 ? currentData.map(inv => (
               <tr key={inv._id} className="border-b hover:bg-gray-50">
                 <td className="p-4 font-bold text-secondary">{inv.invoiceNumber}</td>
                 <td className="p-4">{inv.customerName}</td>
-                <td className="p-4 text-gray-500">{new Date(inv.createdAt).toLocaleDateString()}</td>
+                <td className="p-4 text-gray-500">{new Date(inv.date || inv.createdAt).toLocaleDateString()}</td>
                 <td className="p-4 text-right font-bold">₹{inv.totalAmount || inv.total}</td>
                 <td className="p-4">
                   <span className={`px-2 py-1 rounded-full text-xs font-bold ${inv.paymentMethod === 'Cash' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
@@ -116,15 +151,20 @@ const InvoicePage = () => {
                   <button onClick={() => onPrintClick(inv)} className="text-primary hover:text-primary-dark" title="Print/View">
                     <Printer size={20} />
                   </button>
+                  <button onClick={() => onDownloadPdf(inv)} className="text-emerald-600 hover:text-emerald-800" title="Download PDF">
+                    <Download size={20} />
+                  </button>
                   <button className="text-blue-500 hover:text-blue-700"><Eye size={20} /></button>
                 </td>
               </tr>
-            ))}
+            )) : (
+              <tr><td colSpan="6" className="p-8 text-center text-gray-500">{error || 'No invoices found.'}</td></tr>
+            )}
           </tbody>
         </table>
       </div>
 
-      <div className="hidden">
+      <div className="fixed -left-[9999px] top-0 opacity-0 pointer-events-none">
         <InvoiceTemplate ref={printRef} invoice={selectedInvoice} />
       </div>
     </div>

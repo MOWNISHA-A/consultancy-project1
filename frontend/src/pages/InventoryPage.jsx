@@ -19,7 +19,7 @@ const InventoryPage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add');
   const [currentItem, setCurrentItem] = useState({ 
-    productName: '', category: '', supplier: '', purchasePrice: 0, sellingPrice: 0, quantity: 0, minStockLevel: 5 
+    productName: '', category: '', itemType: 'Product', supplier: '', purchasePrice: 0, sellingPrice: 0, quantity: 0, minStockLevel: 5 
   });
   const [formLoading, setFormLoading] = useState(false);
 
@@ -56,7 +56,7 @@ const InventoryPage = () => {
     if (item) {
       setCurrentItem(item);
     } else {
-      setCurrentItem({ productName: '', category: '', supplier: '', purchasePrice: 0, sellingPrice: 0, quantity: 0, minStockLevel: 5 });
+      setCurrentItem({ productName: '', category: '', itemType: 'Product', supplier: '', purchasePrice: 0, sellingPrice: 0, quantity: 0, minStockLevel: 5 });
     }
     setIsModalOpen(true);
   };
@@ -83,7 +83,17 @@ const InventoryPage = () => {
       
       if (modalMode === 'add') {
         const res = await axios.post(`${API_URL}/inventory`, currentItem, config);
-        setInventory([...inventory, res.data]);
+        if (res.data.isDuplicate) {
+          alert(res.data.message);
+          // If duplicate, the item in res.data.item is the updated one
+          setInventory(inventory.map(i => i._id === res.data.item._id ? res.data.item : i));
+          // If the item wasn't in the current view (unlikely if just added, but safe), fetch fresh
+          if (!inventory.find(i => i._id === res.data.item._id)) {
+             fetchInventory();
+          }
+        } else {
+          setInventory([...inventory, res.data]);
+        }
       } else {
         const res = await axios.put(`${API_URL}/inventory/${currentItem._id}`, currentItem, config);
         setInventory(inventory.map(i => i._id === currentItem._id ? res.data : i));
@@ -105,7 +115,7 @@ const InventoryPage = () => {
           headers: { Authorization: `Bearer ${token}` }
         });
         setInventory(inventory.filter(i => i._id !== id));
-      } catch (err) {
+      } catch {
         alert('Failed to delete item');
       }
     }
@@ -158,11 +168,13 @@ const InventoryPage = () => {
       {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>}
 
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <div className="min-w-[800px]">
+          <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200 text-sm">
               <th className="p-4 font-semibold text-gray-700">Product Name</th>
               <th className="p-4 font-semibold text-gray-700">Category</th>
+              <th className="p-4 font-semibold text-gray-700">Type</th>
               <th className="p-4 font-semibold text-gray-700">Stock</th>
               <th className="p-4 font-semibold text-gray-700">Price</th>
               <th className="p-4 font-semibold text-gray-700">Status</th>
@@ -179,6 +191,11 @@ const InventoryPage = () => {
                   <tr key={item._id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors text-sm">
                     <td className="p-4 font-medium text-secondary">{item.productName}</td>
                     <td className="p-4 text-gray-600">{item.category}</td>
+                    <td className="p-4 text-gray-600">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${item.itemType === 'Spare Part' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                            {item.itemType || 'Product'}
+                        </span>
+                    </td>
                     <td className={`p-4 font-bold ${isLow ? 'text-red-600' : 'text-gray-800'}`}>{item.quantity}</td>
                     <td className="p-4 text-gray-600">{formatCurrency(item.sellingPrice)}</td>
                     <td className="p-4">
@@ -202,17 +219,18 @@ const InventoryPage = () => {
             )}
           </tbody>
         </table>
-        
-        {!loading && totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
-            <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length}</span>
-            <div className="flex gap-2">
-              <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Prev</button>
-              <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Next</button>
-            </div>
-          </div>
-        )}
       </div>
+      
+      {!loading && totalPages > 1 && (
+        <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
+          <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length}</span>
+          <div className="flex gap-2">
+            <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Prev</button>
+            <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Next</button>
+          </div>
+        </div>
+      )}
+    </div>
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -230,6 +248,19 @@ const InventoryPage = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
                   <input required type="text" name="category" value={currentItem.category} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md focus:ring-primary/50 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Item Type *</label>
+                  <select 
+                    required 
+                    name="itemType" 
+                    value={currentItem.itemType || 'Product'} 
+                    onChange={handleInputChange} 
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-primary/50 outline-none"
+                  >
+                    <option value="Product">Product</option>
+                    <option value="Spare Part">Spare Part</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Supplier</label>

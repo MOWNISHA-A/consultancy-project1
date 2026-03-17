@@ -12,7 +12,7 @@ const PublicInventory = () => {
       try {
         const { data } = await axios.get('http://localhost:5001/api/inventory');
         // Filter only accessories for public view
-        setProducts(data.filter(item => item.category === 'Accessories'));
+        setProducts(data.filter(item => item.itemType === 'Product'));
       } catch (err) {
         console.error(err);
       } finally {

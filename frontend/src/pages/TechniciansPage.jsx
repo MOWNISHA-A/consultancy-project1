@@ -8,7 +8,6 @@ const API_URL = 'http://localhost:5001/api';
 
 const TechniciansPage = () => {
   const [technicians, setTechnicians] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add');
   const [formData, setFormData] = useState({
@@ -22,15 +21,16 @@ const TechniciansPage = () => {
       };
       const { data } = await axios.get(`${API_URL}/technicians`, config);
       setTechnicians(data);
-      setLoading(false);
     } catch (err) {
       console.error(err);
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTechnicians();
+    const timeoutId = setTimeout(() => {
+      fetchTechnicians();
+    }, 0);
+    return () => clearTimeout(timeoutId);
   }, []);
 
   const openModal = (mode, tech = null) => {
@@ -69,7 +69,7 @@ const TechniciansPage = () => {
       };
       await axios.delete(`${API_URL}/technicians/${id}`, config);
       fetchTechnicians();
-    } catch (err) {
+    } catch {
       alert('Error deleting technician');
     }
   };

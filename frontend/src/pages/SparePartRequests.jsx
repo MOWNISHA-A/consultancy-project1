@@ -6,11 +6,7 @@ const SparePartRequests = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchRequests();
-  }, []);
-
-  const fetchRequests = async () => {
+  async function fetchRequests() {
     try {
       const config = {
         headers: { Authorization: `Bearer ${JSON.parse(localStorage.getItem('raasi_auth')).token}` }
@@ -22,7 +18,14 @@ const SparePartRequests = () => {
       console.error(err);
       setLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      fetchRequests();
+    }, 0);
+    return () => clearTimeout(timeoutId);
+  }, []);
 
   const handleUpdateStatus = async (id, status) => {
     try {

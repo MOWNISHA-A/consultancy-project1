@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const inventorySchema = new mongoose.Schema({
   productName: { type: String, required: true },
   category: { type: String, required: true }, // Accessories or Spare Parts
+  itemType: { type: String, enum: ['Product', 'Spare Part'], default: 'Product' },
   description: { type: String },
   supplier: { type: String },
   purchasePrice: { type: Number, required: true },

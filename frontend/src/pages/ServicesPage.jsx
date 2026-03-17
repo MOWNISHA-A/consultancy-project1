@@ -19,16 +19,20 @@ const ServicesPage = () => {
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add');
+  const [submitNotice, setSubmitNotice] = useState(null);
   const [currentService, setCurrentService] = useState({
-    customerName: '', phoneNumber: '', deviceType: '', brand: '',
+    customerName: '', phoneNumber: '', customerEmail: '', deviceType: '', brand: '',
     problemDescription: '', estimatedCost: 0, status: 'Assigned', notes: '',
-    technicianAssigned: ''
+    technicianAssigned: '', dueDate: ''
   });
   const [formLoading, setFormLoading] = useState(false);
 
   const statuses = [
-    'Device Collected', 'Diagnosing', 'Repair Started', 
-    'Waiting for Parts', 'Repair Completed', 'Ready for Pickup', 'Delivered'
+    'Assigned',
+    'In Progress',
+    'Waiting for Spare',
+    'Completed',
+    'Delivered'
   ];
 
   const fetchServices = async () => {
@@ -65,14 +69,16 @@ const ServicesPage = () => {
       setCurrentService(service);
     } else {
       setCurrentService({
-        customerName: '', phoneNumber: '', deviceType: '', brand: '',
-        problemDescription: '', estimatedCost: 0, status: 'Device Collected', notes: ''
+        customerName: '', phoneNumber: '', customerEmail: '', deviceType: '', brand: '',
+          problemDescription: '', estimatedCost: 0, status: 'Service Request Received', notes: '',
+          dueDate: ''
       });
     }
     setIsModalOpen(true);
   };
 
   const closeModal = () => setIsModalOpen(false);
+
 
   const handleInputChange = (e) => {
     const { name, value, type } = e.target;
@@ -84,6 +90,21 @@ const ServicesPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validation
+    const phoneRegex = /^[0-9]{10}$/;
+    if (!phoneRegex.test(currentService.phoneNumber)) {
+      alert('Please enter a valid 10-digit phone number');
+      return;
+    }
+    if (currentService.customerEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(currentService.customerEmail)) {
+        alert('Please enter a valid email address');
+        return;
+      }
+    }
+
     setFormLoading(true);
     try {
       const authData = JSON.parse(localStorage.getItem('raasi_auth'));
@@ -114,7 +135,7 @@ const ServicesPage = () => {
           headers: { Authorization: `Bearer ${token}` }
         });
         setServices(services.filter(s => s._id !== id));
-      } catch (err) {
+      } catch {
         alert('Failed to delete service');
       }
     }
@@ -122,13 +143,11 @@ const ServicesPage = () => {
 
   const getStatusBadge = (status) => {
     switch (status) {
-      case 'Repair Completed':
-      case 'Ready for Pickup':
+      case 'Completed':
       case 'Delivered':
         return <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit"><CheckCircle size={14}/> {status}</span>;
-      case 'Waiting for Parts':
-      case 'Diagnosing':
-      case 'Repair Started':
+      case 'Waiting for Spare':
+      case 'In Progress':
         return <span className="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit"><Clock size={14}/> {status}</span>;
       default:
         return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit"><Clock size={14}/> {status}</span>;
@@ -184,10 +203,23 @@ const ServicesPage = () => {
         </select>
       </div>
 
+      {submitNotice && (
+        <div
+          className={`mb-4 p-3 rounded border text-sm ${
+            submitNotice.type === 'warning'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-green-50 text-green-800 border-green-200'
+          }`}
+        >
+          {submitNotice.message}
+        </div>
+      )}
+
       {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>}
 
       <div className="bg-white rounded-md shadow-sm border border-gray-100 overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <div className="min-w-[800px]">
+          <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200 text-sm">
               <th className="p-4 font-semibold text-gray-700">Service ID</th>
@@ -223,17 +255,18 @@ const ServicesPage = () => {
             )}
           </tbody>
         </table>
-        
-        {!loading && totalPages > 1 && (
-          <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
-            <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length}</span>
-            <div className="flex gap-2">
-              <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Prev</button>
-              <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Next</button>
-            </div>
-          </div>
-        )}
       </div>
+      
+      {!loading && totalPages > 1 && (
+        <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
+          <span className="text-sm text-gray-600">Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length}</span>
+          <div className="flex gap-2">
+            <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Prev</button>
+            <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50 hover:bg-white bg-gray-50 text-sm">Next</button>
+          </div>
+        </div>
+      )}
+    </div>
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -253,6 +286,18 @@ const ServicesPage = () => {
                   <input required type="text" name="phoneNumber" value={currentService.phoneNumber} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md focus:ring-primary/50 outline-none" />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Customer Email *</label>
+                  <input
+                    required={modalMode === 'add'}
+                    type="email"
+                    name="customerEmail"
+                    value={currentService.customerEmail || ''}
+                    onChange={handleInputChange}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-primary/50 outline-none"
+                    placeholder="customer@example.com"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Brand *</label>
                   <input required type="text" name="brand" value={currentService.brand} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md" />
                 </div>
@@ -269,24 +314,29 @@ const ServicesPage = () => {
                   <input type="number" name="estimatedCost" value={currentService.estimatedCost} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select name="status" value={currentService.status} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md">
-                    {statuses.map(st => <option key={st} value={st}>{st}</option>)}
-                  </select>
-                </div>
-                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Assign Technician</label>
                   <select 
                     name="technicianAssigned" 
                     value={currentService.technicianAssigned?._id || currentService.technicianAssigned} 
                     onChange={handleInputChange} 
-                    className="w-full p-2 border border-gray-300 rounded-md"
+                    className="w-full p-2 border border-gray-300 rounded-md outline-none focus:ring-primary/50"
                   >
                     <option value="">Select Technician</option>
                     {technicians.map(tech => (
                       <option key={tech._id} value={tech._id}>{tech.name} ({tech.specialization})</option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Service Due Date *</label>
+                  <input 
+                    required 
+                    type="date" 
+                    name="dueDate" 
+                    value={currentService.dueDate ? new Date(currentService.dueDate).toISOString().split('T')[0] : ''} 
+                    onChange={handleInputChange} 
+                    className="w-full p-2 border border-gray-300 rounded-md outline-none focus:ring-primary/50" 
+                  />
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
